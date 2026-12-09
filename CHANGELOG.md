@@ -1,5 +1,32 @@
 # Changelog
 
+## 2026-12-10
+
+### Fixed
+
+- The drift gate (stage 9) no longer passes a panel because the judge left
+  invariants out of its reply. The pass rate was worked out over the checks
+  the judge returned, so a reply that checked one of Xara's six invariants,
+  as PASS, scored 100%. It is now worked out over the character's own
+  invariant list, and an invariant the judge does not report counts as
+  UNCLEAR with the note "not reported by judge".
+- Xara's bible listed `heterochromia: left eye grey, right eye near-black`
+  without quotes, which YAML reads as a one-key mapping, so the drift judge
+  was shown a Python dict for that invariant. The item is quoted, and
+  `CharacterRecord.from_yaml` now raises `TypeError` naming the item when an
+  invariant is not a string.
+
+### Changed
+
+- `grimoire/drift/gate.py`: new `reconcile_checks()` lines the judge's
+  checks up against the invariant list. Matching ignores case, extra
+  spacing, a leading list bullet and trailing punctuation. An invariant
+  reported twice keeps its worst verdict (FAIL over UNCLEAR over PASS). A
+  FAIL that matches no invariant is kept, so a paraphrased failure still
+  blocks the panel and reaches the retry prompt; unmatched PASS and UNCLEAR
+  checks are dropped. Verdicts are upper-cased, and anything other than
+  PASS, FAIL or UNCLEAR is read as UNCLEAR.
+
 ## 2026-11-09
 
 ### Fixed

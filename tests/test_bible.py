@@ -126,3 +126,24 @@ def test_panel_rejects_bad_accent_hue():
     panel = make_panel(accent_hue="red")
     errors = panel.validate()
     assert any("hex" in e for e in errors)
+
+
+# ── Invariants are plain strings ───────────────────────────────────────────────
+# An unquoted "- heterochromia: left eye grey, ..." is a one-key mapping in
+# YAML. Xara's bible had one, so the drift judge was shown a Python dict.
+
+def test_all_invariants_are_strings():
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    assert all(isinstance(inv, str) for inv in char.visual.invariants)
+    assert "heterochromia: left eye grey, right eye near-black" in char.visual.invariants
+
+
+def test_unquoted_colon_invariant_is_rejected(tmp_path):
+    text = BIBLE_PATH.read_text().replace(
+        '- "heterochromia: left eye grey, right eye near-black"',
+        "- heterochromia: left eye grey, right eye near-black",
+    )
+    bad = tmp_path / "character.yaml"
+    bad.write_text(text)
+    with pytest.raises(TypeError, match=r"invariants\[2\].*quote"):
+        CharacterRecord.from_yaml(bad)

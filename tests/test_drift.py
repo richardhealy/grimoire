@@ -146,3 +146,100 @@ def test_non_object_judge_reply_is_a_parse_error(reply):
     assert all(c.note == "judge_parse_error" for c in char_report.invariant_checks)
     assert char_report.style_adherence == 5.0
     assert char_report.text_contamination is False
+
+
+# ── Invariants the judge leaves out ──────────────────────────────────────────
+# The pass rate is worked out over the character's own invariant list. On main
+# it was worked out over whatever the judge chose to report, so a reply that
+# checked one of Xara's six invariants, as PASS, passed the panel.
+
+def _run(char: CharacterRecord, checks: list[dict], attempt: int = 1):
+    client = stub_drift_judge(checks)
+    report = asyncio.run(judge_panel("p01_01", "panel.png", [char], attempt=attempt, llm_client=client))
+    return report, report.character_reports[0]
+
+
+def test_judge_reporting_one_invariant_does_not_pass_the_panel():
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    report, char_report = _run(char, all_pass_checks(char)[:1])
+    assert report.gate_decision == "RETRY"
+    assert len(char_report.invariant_checks) == len(char.visual.invariants)
+    missing = [c for c in char_report.invariant_checks if c.note == "not reported by judge"]
+    assert [c.invariant for c in missing] == char.visual.invariants[1:]
+    assert all(c.verdict == "UNCLEAR" for c in missing)
+
+
+def test_empty_invariant_checks_does_not_pass_the_panel():
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    report, char_report = _run(char, [])
+    assert report.gate_decision == "RETRY"
+    assert all(c.verdict == "UNCLEAR" for c in char_report.invariant_checks)
+
+
+def test_one_missing_invariant_of_six_still_fails_the_threshold():
+    # 5 of 6 is 83%, under the 85% bar, so a single omission is enough to retry.
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    report, _ = _run(char, all_pass_checks(char)[:-1])
+    assert report.gate_decision == "RETRY"
+
+
+def test_invariants_matched_despite_case_spacing_and_bullets():
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    checks = [
+        {"invariant": f"- {inv.upper()}.", "verdict": "PASS", "note": ""}
+        for inv in char.visual.invariants
+    ]
+    checks[1]["invariant"] = "  vertical   scar through the right eyebrow  "
+    report, char_report = _run(char, checks)
+    assert report.gate_decision == "PASS"
+    # Reported in the bible's own wording, not the judge's
+    assert [c.invariant for c in char_report.invariant_checks] == char.visual.invariants
+
+
+def test_verdict_case_is_normalised():
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    checks = [{"invariant": inv, "verdict": "pass", "note": ""} for inv in char.visual.invariants]
+    report, _ = _run(char, checks)
+    assert report.gate_decision == "PASS"
+
+
+def test_unknown_verdict_counts_as_unclear():
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    checks = all_pass_checks(char)
+    checks[0]["verdict"] = "MOSTLY"
+    report, char_report = _run(char, checks)
+    assert char_report.invariant_checks[0].verdict == "UNCLEAR"
+    assert report.gate_decision == "RETRY"
+
+
+def test_duplicate_report_keeps_the_worst_verdict():
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    checks = all_pass_checks(char)
+    checks.append({"invariant": char.visual.invariants[1], "verdict": "FAIL", "note": "scar missing"})
+    report, char_report = _run(char, checks)
+    assert char_report.invariant_checks[1].verdict == "FAIL"
+    assert char_report.invariant_checks[1].note == "scar missing"
+    assert report.gate_decision == "RETRY"
+    assert any("scar missing" in a for a in char_report.retry_prompt_additions)
+
+
+def test_unmatched_fail_from_judge_is_kept():
+    # A FAIL whose wording does not match any invariant (the judge paraphrased)
+    # must still block the panel rather than be dropped.
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    checks = all_pass_checks(char)
+    checks.append({"invariant": "scar on the brow", "verdict": "FAIL", "note": "scar on left side"})
+    report, char_report = _run(char, checks)
+    assert report.gate_decision == "RETRY"
+    assert char_report.invariant_checks[-1].invariant == "scar on the brow"
+    assert any("scar on left side" in a for a in char_report.retry_prompt_additions)
+
+
+def test_unmatched_pass_from_judge_is_ignored():
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    checks = all_pass_checks(char)[:3] + [
+        {"invariant": f"made-up check {i}", "verdict": "PASS", "note": ""} for i in range(10)
+    ]
+    report, char_report = _run(char, checks)
+    assert report.gate_decision == "RETRY"
+    assert len(char_report.invariant_checks) == len(char.visual.invariants)

@@ -143,7 +143,7 @@ class CharacterRecord:
             canon_version=data["canon_version"],
             display_name=data["display_name"],
             visual=VisualRecord(
-                invariants=v["invariants"],
+                invariants=_invariant_list(v["invariants"], path),
                 descriptor_block=v["descriptor_block"],
                 negative_block=v["negative_block"],
                 palette=v.get("palette", {}),
@@ -197,3 +197,20 @@ class CharacterRecord:
             },
         }
         return yaml.dump(data, default_flow_style=False, allow_unicode=True)
+
+
+def _invariant_list(raw: object, path: str | Path) -> list[str]:
+    """
+    Invariants must be plain strings. YAML reads an unquoted item such as
+    `- heterochromia: left eye grey` as a one-key mapping, which then reaches
+    the drift judge as a dict and can never be matched to its reply.
+    """
+    if not isinstance(raw, list):
+        raise TypeError(f"{path}: visual.invariants must be a list of strings")
+    for i, item in enumerate(raw):
+        if not isinstance(item, str):
+            raise TypeError(
+                f"{path}: visual.invariants[{i}] is {type(item).__name__}, not a string "
+                f"({item!r}); quote the item if it contains ': '"
+            )
+    return list(raw)
