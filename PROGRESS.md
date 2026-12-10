@@ -1,7 +1,7 @@
 # Progress
 
 Status against the pipeline on the grimoire Notion page (12 stages). Checked
-against the code on 2026-10-06.
+against the code on 2026-10-06; Known issues updated on 2026-12-10.
 
 ## Pipeline stages
 
@@ -40,19 +40,28 @@ library function.
   with `AttributeError`; it is now a parse error. 30 tests added (100 in
   total).
 
+- 2026-12-10: the drift gate works out the pass rate over the character's
+  own invariant list. Before, it used whatever the judge chose to report,
+  so a reply that checked one of Xara's six invariants, as PASS, passed the
+  panel. Invariants the judge leaves out are now UNCLEAR ("not reported by
+  judge"), matching is loose on case, spacing and bullets, a repeated
+  invariant keeps its worst verdict, a FAIL the judge paraphrased still
+  blocks the panel, and verdicts are upper-cased (anything else is
+  UNCLEAR). Xara's bible had one unquoted invariant
+  (`heterochromia: left eye grey, ...`) that YAML read as a mapping, so the
+  judge was shown a Python dict; it is quoted now, and
+  `CharacterRecord.from_yaml` raises `TypeError` for any invariant that is
+  not a string. 11 tests added (111 in total).
+
 ## Known issues
 
 - No README. The repo has no description of what it is, how to install it or
   how to run the tests.
 - No CI workflow.
-- `ruff check .` reports 54 findings, all from before 2026-11-09: mostly
+- `ruff check .` reports 53 findings, all from before 2026-11-09: mostly
   unused imports and import order, plus unused variables in three tests.
   There is no ruff config in the repo, so the rule set comes from the
   machine running it.
-- Drift gate: the pass rate is worked out over the invariants the judge
-  reported, not the character's own list. A reply that checks one of
-  Xara's six invariants, as PASS, passes the panel. Invariants the judge
-  leaves out should count as UNCLEAR.
 - Drift gate: a reply whose `style_adherence` is not a number (`"7/10"`)
   crashes `judge_panel` with `ValueError`, and so does an
   `invariant_checks` entry that is not an object (`AttributeError`).

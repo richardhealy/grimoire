@@ -158,14 +158,15 @@ Check each invariant against what is visible in the panel."""
     try:
         data = parse_json_object(raw)
         checks_raw = data.get("invariant_checks", [])
-        checks = [
+        reported = [
             InvariantCheck(
                 invariant=c.get("invariant", ""),
-                verdict=c.get("verdict", "UNCLEAR"),
+                verdict=_normalise_verdict(c.get("verdict", "UNCLEAR")),
                 note=c.get("note", ""),
             )
             for c in checks_raw
         ]
+        checks = reconcile_checks(character.visual.invariants, reported)
     except ValueError:
         # No JSON object in the reply: treat as UNCLEAR for all invariants
         data = {}
@@ -178,7 +179,10 @@ Check each invariant against what is visible in the panel."""
     text_contamination = bool(data.get("text_contamination", False))
 
     # ── Routing decision ──────────────────────────────────────────────────────
-    total = len(checks)
+    # The pass rate is over the character's own invariants, not over what the
+    # judge chose to report: reconcile_checks() has already filled any gaps
+    # with UNCLEAR, and any extra checks it kept are FAILs, which block anyway.
+    total = len(character.visual.invariants)
     passed = sum(1 for c in checks if c.verdict == "PASS")
     failed = [c for c in checks if c.verdict == "FAIL"]
 
@@ -206,6 +210,59 @@ Check each invariant against what is visible in the panel."""
         overall_verdict=decision,
         retry_prompt_additions=retry_additions,
     )
+
+
+_VERDICT_RANK = {"PASS": 0, "UNCLEAR": 1, "FAIL": 2}
+NOT_REPORTED_NOTE = "not reported by judge"
+
+
+def _normalise_verdict(raw: Any) -> Verdict:
+    """Upper-case the judge's verdict; anything other than PASS/FAIL/UNCLEAR is UNCLEAR."""
+    verdict = str(raw).strip().upper()
+    return verdict if verdict in _VERDICT_RANK else "UNCLEAR"  # type: ignore[return-value]
+
+
+def _invariant_key(text: Any) -> str:
+    """Compare invariant wording loosely: case, spacing, list bullets, end punctuation."""
+    key = " ".join(str(text).split()).casefold()
+    return key.lstrip("-*• ").rstrip(".;: ")
+
+
+def reconcile_checks(
+    invariants: list[str],
+    reported: list[InvariantCheck],
+) -> list[InvariantCheck]:
+    """
+    Line the judge's checks up against the character's invariant list.
+
+    Returns one check per invariant, in the bible's order and wording:
+      - an invariant the judge did not report is UNCLEAR ("not reported by judge")
+      - an invariant reported more than once keeps its worst verdict
+    A FAIL that matches no invariant (the judge paraphrased it) is appended,
+    so it still blocks the panel and feeds the retry prompt. Unmatched PASS
+    and UNCLEAR checks are dropped: they cannot vouch for a real invariant.
+    """
+    by_key: dict[str, InvariantCheck] = {}
+    keys = {_invariant_key(inv) for inv in invariants}
+    unmatched_fails: list[InvariantCheck] = []
+    for check in reported:
+        key = _invariant_key(check.invariant)
+        if key not in keys:
+            if check.verdict == "FAIL":
+                unmatched_fails.append(check)
+            continue
+        current = by_key.get(key)
+        if current is None or _VERDICT_RANK[check.verdict] > _VERDICT_RANK[current.verdict]:
+            by_key[key] = check
+
+    checks = []
+    for inv in invariants:
+        found = by_key.get(_invariant_key(inv))
+        if found is None:
+            checks.append(InvariantCheck(invariant=inv, verdict="UNCLEAR", note=NOT_REPORTED_NOTE))
+        else:
+            checks.append(InvariantCheck(invariant=inv, verdict=found.verdict, note=found.note))
+    return checks + unmatched_fails
 
 
 def accumulate_failures(
