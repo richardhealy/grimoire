@@ -1,7 +1,7 @@
 # Progress
 
 Status against the pipeline on the grimoire Notion page (12 stages). Checked
-against the code on 2026-10-06; Known issues updated on 2026-12-10.
+against the code on 2026-10-06; Known issues updated on 2026-12-11.
 
 ## Pipeline stages
 
@@ -53,6 +53,15 @@ library function.
   `CharacterRecord.from_yaml` raises `TypeError` for any invariant that is
   not a string. 11 tests added (111 in total).
 
+- 2026-12-11: the drift gate reads a judge reply whose fields have the
+  wrong type instead of crashing or mis-routing. A non-numeric
+  `style_adherence` (`"7/10"`) and an `invariant_checks` entry that was not
+  an object both crashed `judge_panel`; a `text_contamination` of
+  `"false"` escalated a clean panel. Text scores like `"7/10"` are read,
+  unreadable ones fall back to 5.0, unreadable contamination flags count as
+  contaminated (escalated), and malformed checks are skipped, leaving their
+  invariants UNCLEAR. 29 tests added (140 in total).
+
 ## Known issues
 
 - No README. The repo has no description of what it is, how to install it or
@@ -62,9 +71,6 @@ library function.
   unused imports and import order, plus unused variables in three tests.
   There is no ruff config in the repo, so the rule set comes from the
   machine running it.
-- Drift gate: a reply whose `style_adherence` is not a number (`"7/10"`)
-  crashes `judge_panel` with `ValueError`, and so does an
-  `invariant_checks` entry that is not an object (`AttributeError`).
 - `.gitignore` ignores `*.pdf`, so a dossier PDF under `docs/dossier/` will
   need an exception.
 - The Notion page names `gemini-3.1-flash-image` as the target renderer; the
