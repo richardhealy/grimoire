@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-11
+
+### Fixed
+
+- The drift gate (stage 9) no longer crashes or mis-routes a panel when a
+  field in the judge's reply has the wrong type. A `style_adherence` that
+  was not a number (`"7/10"`, `"good"`, `null`) crashed `judge_panel` with
+  `ValueError` or `TypeError`; an `invariant_checks` entry that was not an
+  object, or an `invariant_checks` that was not a list, crashed it with
+  `AttributeError`; and a `text_contamination` of `"false"` (a string)
+  escalated a clean panel, because `bool("false")` is true.
+
+### Changed
+
+- `style_adherence` is read from a number, or from text such as `"7"`,
+  `"7.5"` or `"7/10"`; anything else gives the default of 5.0 (the score
+  is recorded, not routed on).
+- `text_contamination` reads true/false, "true"/"false", "yes"/"no" in any
+  case, and 1/0. Any other value does not say the panel is clean, so it
+  counts as contaminated and the panel is escalated to a person.
+- `invariant_checks` entries that are not objects are skipped, and a value
+  that is not a list counts as no checks; either way the invariants they
+  would have covered are UNCLEAR ("not reported by judge"). A `null` note
+  is stored as empty text.
+
 ## 2026-12-10
 
 ### Fixed

@@ -23,6 +23,7 @@ headline metric. Track it per issue.
 from __future__ import annotations
 import asyncio
 import os
+import re
 from dataclasses import dataclass, field
 from typing import Any, Literal, Optional
 from grimoire.bible.character import CharacterRecord
@@ -158,13 +159,18 @@ Check each invariant against what is visible in the panel."""
     try:
         data = parse_json_object(raw)
         checks_raw = data.get("invariant_checks", [])
+        if not isinstance(checks_raw, list):
+            checks_raw = []
+        # An entry that is not an object says nothing about any invariant, so
+        # it is skipped; reconcile_checks() then marks its invariant UNCLEAR.
         reported = [
             InvariantCheck(
                 invariant=c.get("invariant", ""),
                 verdict=_normalise_verdict(c.get("verdict", "UNCLEAR")),
-                note=c.get("note", ""),
+                note=_note_text(c.get("note")),
             )
             for c in checks_raw
+            if isinstance(c, dict)
         ]
         checks = reconcile_checks(character.visual.invariants, reported)
     except ValueError:
@@ -175,8 +181,8 @@ Check each invariant against what is visible in the panel."""
             for inv in character.visual.invariants
         ]
 
-    style_adherence = float(data.get("style_adherence", 5.0))
-    text_contamination = bool(data.get("text_contamination", False))
+    style_adherence = _read_style_adherence(data.get("style_adherence"))
+    text_contamination = _read_text_contamination(data.get("text_contamination", False))
 
     # ── Routing decision ──────────────────────────────────────────────────────
     # The pass rate is over the character's own invariants, not over what the
@@ -220,6 +226,57 @@ def _normalise_verdict(raw: Any) -> Verdict:
     """Upper-case the judge's verdict; anything other than PASS/FAIL/UNCLEAR is UNCLEAR."""
     verdict = str(raw).strip().upper()
     return verdict if verdict in _VERDICT_RANK else "UNCLEAR"  # type: ignore[return-value]
+
+
+DEFAULT_STYLE_ADHERENCE = 5.0
+_STYLE_TEXT = re.compile(r"(\d+(?:\.\d+)?)(?:\s*/\s*10)?")
+_TRUE_WORDS = {"true", "yes"}
+_FALSE_WORDS = {"false", "no"}
+
+
+def _read_style_adherence(raw: Any) -> float:
+    """
+    Read the judge's 0-10 style score.
+
+    Numbers are used as they are; text such as "7", "7.5" or "7/10" is read
+    as the number. Anything else (missing, empty, a word, a list, a boolean)
+    gives DEFAULT_STYLE_ADHERENCE. The score is recorded, not routed on.
+    """
+    if isinstance(raw, bool):
+        return DEFAULT_STYLE_ADHERENCE
+    if isinstance(raw, (int, float)):
+        return float(raw)
+    if isinstance(raw, str):
+        match = _STYLE_TEXT.fullmatch(raw.strip())
+        if match:
+            return float(match.group(1))
+    return DEFAULT_STYLE_ADHERENCE
+
+
+def _read_text_contamination(raw: Any) -> bool:
+    """
+    Read the judge's text_contamination flag.
+
+    true/false, "true"/"false", "yes"/"no" (any case) and 1/0 are read as
+    meant. Any other value does not say the panel is clean, so it counts as
+    contaminated and the panel goes to a person.
+    """
+    if isinstance(raw, bool):
+        return raw
+    if isinstance(raw, (int, float)) and raw in (0, 1):
+        return bool(raw)
+    if isinstance(raw, str):
+        word = raw.strip().casefold()
+        if word in _FALSE_WORDS:
+            return False
+        if word in _TRUE_WORDS:
+            return True
+    return True
+
+
+def _note_text(raw: Any) -> str:
+    """The judge's note as text; a missing or null note is empty."""
+    return "" if raw is None else str(raw)
 
 
 def _invariant_key(text: Any) -> str:

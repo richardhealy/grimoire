@@ -243,3 +243,93 @@ def test_unmatched_pass_from_judge_is_ignored():
     report, char_report = _run(char, checks)
     assert report.gate_decision == "RETRY"
     assert len(char_report.invariant_checks) == len(char.visual.invariants)
+
+
+# ── Reply fields of the wrong type ───────────────────────────────────────────
+# On main a style_adherence that was not a number crashed judge_panel with
+# ValueError, an invariant_checks entry that was not an object crashed it with
+# AttributeError, and text_contamination "false" (a string) escalated a clean
+# panel, because bool("false") is True.
+
+def _raw_reply(char: CharacterRecord, **overrides):
+    body = {
+        "invariant_checks": all_pass_checks(char),
+        "style_adherence": 8,
+        "text_contamination": False,
+    }
+    body.update(overrides)
+    reply = json.dumps(body)
+    report = asyncio.run(judge_panel(
+        "p01_01", "panel.png", [char], attempt=1, llm_client=lambda s, u: reply
+    ))
+    return report, report.character_reports[0]
+
+
+@pytest.mark.parametrize("style,expected", [
+    ("7", 7.0), ("7.5", 7.5), ("7/10", 7.0), (" 9 / 10 ", 9.0),
+])
+def test_style_adherence_given_as_text_is_read(style, expected):
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    report, char_report = _raw_reply(char, style_adherence=style)
+    assert report.gate_decision == "PASS"
+    assert char_report.style_adherence == expected
+
+
+@pytest.mark.parametrize("style", ["good", "", None, True, [7], {"score": 7}, "7/5"])
+def test_unreadable_style_adherence_falls_back_to_default(style):
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    report, char_report = _raw_reply(char, style_adherence=style)
+    assert report.gate_decision == "PASS"
+    assert char_report.style_adherence == 5.0
+
+
+@pytest.mark.parametrize("value,expected", [
+    ("false", False), ("FALSE", False), ("no", False), (0, False),
+    ("true", True), ("Yes", True), (1, True),
+])
+def test_text_contamination_given_as_text_or_number_is_read(value, expected):
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    report, char_report = _raw_reply(char, text_contamination=value)
+    assert char_report.text_contamination is expected
+    assert report.gate_decision == ("ESCALATE" if expected else "PASS")
+
+
+@pytest.mark.parametrize("value", ["maybe", "", [], {"text": True}, 2])
+def test_unreadable_text_contamination_escalates(value):
+    # The judge did not say the panel is clean, so a person should look at it.
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    report, char_report = _raw_reply(char, text_contamination=value)
+    assert char_report.text_contamination is True
+    assert report.gate_decision == "ESCALATE"
+
+
+def test_invariant_check_that_is_not_an_object_is_skipped():
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    checks = all_pass_checks(char)
+    checks[0] = "scar visible"
+    report, char_report = _raw_reply(char, invariant_checks=checks)
+    assert char_report.invariant_checks[0].verdict == "UNCLEAR"
+    assert char_report.invariant_checks[0].note == "not reported by judge"
+    assert all(c.verdict == "PASS" for c in char_report.invariant_checks[1:])
+    assert report.gate_decision == "RETRY"
+
+
+@pytest.mark.parametrize("checks", ["all PASS", {"invariant": "x", "verdict": "PASS"}, None, 6])
+def test_invariant_checks_that_is_not_a_list_reports_nothing(checks):
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    report, char_report = _raw_reply(char, invariant_checks=checks)
+    assert report.gate_decision == "RETRY"
+    assert len(char_report.invariant_checks) == len(char.visual.invariants)
+    assert all(c.note == "not reported by judge" for c in char_report.invariant_checks)
+
+
+def test_non_string_note_is_kept_as_text():
+    char = CharacterRecord.from_yaml(BIBLE_PATH)
+    checks = one_fail_checks(char)
+    checks[0]["note"] = None
+    report, char_report = _raw_reply(char, invariant_checks=checks)
+    assert char_report.invariant_checks[0].note == ""
+    assert report.gate_decision == "RETRY"
+    assert char_report.retry_prompt_additions == [
+        f"CRITICAL — {char.visual.invariants[0]}: enforce this invariant"
+    ]
