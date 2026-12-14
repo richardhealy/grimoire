@@ -29,6 +29,7 @@ BALLOON_STROKE = "#000000"
 BALLOON_STROKE_WIDTH = 3
 TAIL_LENGTH = 40
 CHARS_PER_LINE = 20
+SVG_NS = "http://www.w3.org/2000/svg"
 
 
 @dataclass
@@ -161,8 +162,14 @@ def composite_lettering(
     """
     Composite balloon SVG elements onto a page SVG.
     Returns the composited SVG string.
+
+    The balloons are built without a namespace, but the page declares the
+    SVG one, and a viewer ignores elements outside it. So the lettering
+    layer takes the page's namespace, and the page is written back with
+    that namespace as the default (plain <svg>, <g>, not ns0:svg).
     """
     root = ET.fromstring(page_svg.split("?>", 1)[-1].strip())
+    ns = root.tag[1:].split("}", 1)[0] if root.tag.startswith("{") else ""
 
     live_x = bleed_px + live_px
     live_y = bleed_px + live_px
@@ -177,6 +184,16 @@ def composite_lettering(
         for pb in placed:
             balloon_el = render_balloon_svg(pb)
             letter_group.append(balloon_el)
+
+    if ns:
+        for el in letter_group.iter():
+            if not el.tag.startswith("{"):
+                el.tag = f"{{{ns}}}{el.tag}"
+
+    if ns == SVG_NS:
+        # tostring's default_namespace option rejects unqualified attributes
+        # (x, fill, ...), so map the SVG namespace to no prefix instead.
+        ET.register_namespace("", SVG_NS)
 
     ET.indent(root, space="  ")
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode")

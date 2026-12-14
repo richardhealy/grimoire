@@ -1,7 +1,7 @@
 # Progress
 
 Status against the pipeline on the grimoire Notion page (12 stages). Checked
-against the code on 2026-10-06; Known issues updated on 2026-12-11.
+against the code on 2026-10-06; Known issues updated on 2026-12-14.
 
 ## Pipeline stages
 
@@ -17,7 +17,7 @@ against the code on 2026-10-06; Known issues updated on 2026-12-11.
 | 8 | Render | Stub renderer writes placeholder PNGs; the Gemini path is written but has never been run | `grimoire/render/stub.py` |
 | 9 | Drift gate | Built and tested with fake clients, including negative-block accumulation | `grimoire/drift/gate.py` |
 | 10 | Page layout (SVG) | Six-panel grid and splash built and tested | `grimoire/layout/page.py` |
-| 11 | Lettering | Balloon placement and SVG overlay built and tested | `grimoire/letter/balloons.py` |
+| 11 | Lettering | Balloon placement and SVG overlay built and tested; the lettered page checked in Chrome on 2026-12-14 | `grimoire/letter/balloons.py` |
 | 12 | Print export (PDF/X) | Not built | |
 
 There is no entry point that runs the stages end to end: each stage is a
@@ -61,6 +61,16 @@ library function.
   unreadable ones fall back to 5.0, unreadable contamination flags count as
   contaminated (escalated), and malformed checks are skipped, leaving their
   invariants UNCLEAR. 29 tests added (140 in total).
+
+- 2026-12-14: `composite_lettering` (stage 11) now gives the lettering layer
+  the page's SVG namespace. Before, the page was parsed back in with
+  ElementTree, so its own elements came out in the SVG namespace (written
+  as `ns0:svg`, `ns0:image`), while the balloons were added with no
+  namespace. An SVG viewer does not draw elements outside its namespace, so
+  a lettered page opened in Chrome showed the panel art and no balloons;
+  the existing test only looked for the text in the string. The page is now
+  written as plain `<svg xmlns="http://www.w3.org/2000/svg">` markup and the
+  balloons render. 4 tests added (144 in total).
 
 ## Known issues
 

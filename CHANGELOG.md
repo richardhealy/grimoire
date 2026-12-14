@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-14
+
+### Fixed
+
+- Lettered pages (stage 11) now show their balloons. `composite_lettering`
+  parses the page SVG with ElementTree, which puts the page's elements in
+  the SVG namespace, but it added the balloon groups, shapes and text with
+  no namespace. SVG viewers skip elements outside the SVG namespace, so the
+  composited page drew the panel art and none of the lettering. The
+  lettering layer now takes the page's namespace.
+
+### Changed
+
+- The composited page is written with the SVG namespace as the default
+  (`<svg xmlns="http://www.w3.org/2000/svg">`, `<g>`, `<text>`) instead of
+  ElementTree's generated `ns0:` prefix.
+
 ## 2026-12-11
 
 ### Fixed
