@@ -125,3 +125,57 @@ def test_composite_lettering_adds_text_layer():
     composited = composite_lettering(base_svg, layout.panels, BLEED_PX, LIVE_PX)
     assert "lettering-layer" in composited
     assert "Don't." in composited
+
+
+# ── Lettering layer is real SVG ───────────────────────────────────────────────
+# The page SVG declares the SVG namespace. Elements added to it without that
+# namespace are unknown to an SVG viewer and are not drawn, so a page whose
+# balloons sit outside it looks unlettered.
+
+import xml.etree.ElementTree as ET
+
+SVG_NS = "http://www.w3.org/2000/svg"
+
+
+def _lettered_page(texts=("Don't.",)):
+    from grimoire.layout.page import LIVE_PX
+    panels = [(make_panel_spec(f"p01_0{i + 1}"), "img.png") for i in range(len(texts))]
+    layout = layout_six_panel_grid(1, panels)
+    base_svg = layout.to_svg()
+    for lp, text in zip(layout.panels, texts):
+        lp.panel_spec.balloons = [BalloonSpec("xara_nightwhisper", "left", order=1, text=text)]
+    return composite_lettering(base_svg, layout.panels, BLEED_PX, LIVE_PX)
+
+
+def _parse(svg: str) -> ET.Element:
+    return ET.fromstring(svg.split("?>", 1)[-1].strip())
+
+
+def test_composite_lettering_puts_every_element_in_svg_namespace():
+    root = _parse(_lettered_page())
+    outside = sorted({el.tag for el in root.iter() if not el.tag.startswith(f"{{{SVG_NS}}}")})
+    assert outside == []
+
+
+def test_composite_lettering_balloon_text_is_svg_text():
+    root = _parse(_lettered_page(("Don't.", "Not tonight.")))
+    layer = root.find(f"{{{SVG_NS}}}g[@id='lettering-layer']")
+    assert layer is not None
+    texts = [t.text for t in layer.iter(f"{{{SVG_NS}}}text")]
+    assert texts == ["Don't.", "Not tonight."]
+    assert len(layer.findall(f"{{{SVG_NS}}}g[@class='balloon']")) == 2
+
+
+def test_composite_lettering_writes_plain_svg_markup():
+    svg = _lettered_page()
+    assert 'xmlns="http://www.w3.org/2000/svg"' in svg
+    assert "ns0:" not in svg
+    assert "<svg " in svg
+
+
+
+def test_composite_lettering_keeps_page_images_and_clip_paths():
+    root = _parse(_lettered_page(("Don't.", "Not tonight.")))
+    images = root.findall(f"{{{SVG_NS}}}image")
+    assert [im.get("clip-path") for im in images] == ["url(#clip_p01_01)", "url(#clip_p01_02)"]
+    assert len(root.findall(f"{{{SVG_NS}}}defs/{{{SVG_NS}}}clipPath")) == 2
