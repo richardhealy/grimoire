@@ -1,7 +1,7 @@
 # Progress
 
 Status against the pipeline on the grimoire Notion page (12 stages). Checked
-against the code on 2026-10-06; Known issues updated on 2026-12-14.
+against the code on 2026-10-06; Known issues updated on 2026-12-21.
 
 ## Pipeline stages
 
@@ -72,11 +72,22 @@ library function.
   written as plain `<svg xmlns="http://www.w3.org/2000/svg">` markup and the
   balloons render. 4 tests added (144 in total).
 
+- 2026-12-21: README added: what grimoire is and why, the state of each
+  stage, install, tests, the live-model environment variables, the code
+  layout and known limits. `examples/one_panel.py` runs stages 2, 7, 8
+  (stub), 10 and 11 on one panel offline; its output in the README is from
+  a real run. Writing it surfaced three limits that are now listed below.
+
 ## Known issues
 
-- No README. The repo has no description of what it is, how to install it or
-  how to run the tests.
 - No CI workflow.
+- Drift gate layer 1 (face-embedding cosine check) is described in
+  `drift/gate.py` and has a `COSINE_THRESHOLD` constant but no code; only
+  the vision-judge layer runs.
+- Lettering ignores the panel's `negative_space` field: balloons are stacked
+  from the top of the panel on the speaker's side.
+- `.env.example` lists the API keys, but nothing loads a `.env` file
+  (`python-dotenv` is in `requirements.txt` and never imported).
 - `ruff check .` reports 53 findings, all from before 2026-11-09: mostly
   unused imports and import order, plus unused variables in three tests.
   There is no ruff config in the repo, so the rule set comes from the
@@ -88,8 +99,7 @@ library function.
 
 ## Next
 
-1. README: what grimoire is, install, run the tests, status and limits.
-2. CI: run pytest and ruff on push.
-3. Dossier.
-4. Stage 1, 4, 6 and 12 work, or an end-to-end runner over the stages that
+1. CI: run pytest and ruff on push.
+2. Dossier.
+3. Stage 1, 4, 6 and 12 work, or an end-to-end runner over the stages that
    exist.

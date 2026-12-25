@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-21
+
+### Added
+
+- `README.md`: what grimoire is, why it treats consistency as data, the
+  state of each of the 12 stages, install, how to run the tests, the
+  environment variables the live paths read, the code layout and known
+  limits.
+- `examples/one_panel.py`: runs the table-talk classifier, prompt compiler,
+  stub renderer, page layout and lettering on one panel of the example
+  character, offline, and writes `output/page01.svg`.
+
 ## 2026-12-14
 
 ### Fixed
