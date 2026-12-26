@@ -1,6 +1,5 @@
 """Transcript classifier tests — deterministic, no API calls."""
-import pytest
-from grimoire.ingest.classifier import classify_transcript, UtteranceType
+from grimoire.ingest.classifier import UtteranceType, classify_transcript
 
 
 def classify(lines, dm_id="DM", speaker_map=None):

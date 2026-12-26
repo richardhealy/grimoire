@@ -6,8 +6,9 @@ panel, compiled before any image generation happens. Every field
 is explicit. Nothing is improvised at render time.
 """
 from __future__ import annotations
+
 from dataclasses import dataclass, field
-from typing import Literal, Optional
+from typing import Literal
 
 AspectRatio = Literal["1:1","3:2","2:3","3:4","4:3","4:5","5:4","9:16","16:9","21:9"]
 CameraType  = Literal[

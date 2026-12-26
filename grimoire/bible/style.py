@@ -5,8 +5,10 @@ The style is not part of any character. It is a separate lock
 so a new character can be added without disturbing the look of the book.
 """
 from __future__ import annotations
+
 from dataclasses import dataclass, field
 from pathlib import Path
+
 import yaml
 
 
@@ -47,7 +49,7 @@ class StyleRecord:
         return self.RATIO_ROLES.get(ratio, "panel")
 
     @classmethod
-    def from_yaml(cls, path: str | Path) -> "StyleRecord":
+    def from_yaml(cls, path: str | Path) -> StyleRecord:
         data = yaml.safe_load(Path(path).read_text())
         rc = data.get("render_config", {})
         return cls(

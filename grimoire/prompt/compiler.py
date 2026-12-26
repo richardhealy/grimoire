@@ -15,11 +15,12 @@ Structure of a compiled prompt:
   7. Resolution and format instructions
 """
 from __future__ import annotations
+
 from dataclasses import dataclass
-from typing import Optional
+
 from grimoire.bible.character import CharacterRecord
-from grimoire.bible.style import StyleRecord
 from grimoire.bible.panel import PanelSpec
+from grimoire.bible.style import StyleRecord
 
 
 @dataclass
@@ -39,7 +40,7 @@ def compile_prompt(
     panel: PanelSpec,
     characters: dict[str, CharacterRecord],   # id → record
     style: StyleRecord,
-    extra_refs: Optional[list[str]] = None,   # location/prop refs
+    extra_refs: list[str] | None = None,   # location/prop refs
 ) -> CompiledPrompt:
     """
     Compile a complete prompt from a panel spec + character records + style.

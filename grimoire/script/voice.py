@@ -13,9 +13,11 @@ Critical detail from spec §6:
    against their own card. Reject lines that could belong to two PCs."
 """
 from __future__ import annotations
+
 import asyncio
 from dataclasses import dataclass
 from typing import Any
+
 from grimoire.bible.character import CharacterRecord, VoiceCard
 from grimoire.llm_reply import parse_json_object
 
@@ -200,6 +202,7 @@ def _quick_check(line: str, voice: VoiceCard) -> list[str]:
 
 def _build_client() -> Any:
     import os
+
     from anthropic import Anthropic
     return {"type": "anthropic", "client": Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])}
 

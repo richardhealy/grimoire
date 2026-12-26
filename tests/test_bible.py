@@ -1,9 +1,11 @@
 """Character and style record tests — no API calls."""
-import pytest
 from pathlib import Path
+
+import pytest
+
 from grimoire.bible.character import CharacterRecord
+from grimoire.bible.panel import BalloonSpec, PanelSpec
 from grimoire.bible.style import StyleRecord
-from grimoire.bible.panel import PanelSpec, BalloonSpec, MAX_CHARACTERS_PER_PANEL
 
 BIBLE_PATH  = Path(__file__).parent.parent / "data/bible/xara/character.yaml"
 STYLE_PATH  = Path(__file__).parent.parent / "data/style/sharran_noir.yaml"
@@ -51,6 +53,8 @@ def test_drift_failure_accumulates_in_negative():
     original_neg = char.visual.negative_block
     char.add_drift_failure_to_negative("no brown eyes")
     assert "no brown eyes" in char.visual.negative_block
+    # The new entry is added to the block, not swapped in for it.
+    assert char.visual.negative_block.startswith(original_neg.strip().rstrip(","))
 
 def test_drift_failure_no_duplicate():
     char = CharacterRecord.from_yaml(BIBLE_PATH)

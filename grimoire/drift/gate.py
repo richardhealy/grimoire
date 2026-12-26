@@ -21,14 +21,15 @@ Drift rate (panels passing first attempt per character) is the
 headline metric. Track it per issue.
 """
 from __future__ import annotations
+
 import asyncio
 import os
 import re
-from dataclasses import dataclass, field
-from typing import Any, Literal, Optional
+from dataclasses import dataclass
+from typing import Any, Literal
+
 from grimoire.bible.character import CharacterRecord
 from grimoire.llm_reply import parse_json_object
-
 
 Verdict = Literal["PASS", "FAIL", "UNCLEAR"]
 GateDecision = Literal["PASS", "RETRY", "ESCALATE"]
@@ -61,7 +62,7 @@ class PanelDriftReport:
     attempt: int
     character_reports: list[CharacterDriftReport]
     gate_decision: GateDecision
-    escalation_reason: Optional[str] = None
+    escalation_reason: str | None = None
 
 
 DRIFT_JUDGE_SYSTEM = """\

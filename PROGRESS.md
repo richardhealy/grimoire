@@ -1,7 +1,7 @@
 # Progress
 
 Status against the pipeline on the grimoire Notion page (12 stages). Checked
-against the code on 2026-10-06; Known issues updated on 2026-12-21.
+against the code on 2026-10-06; Known issues updated on 2026-12-26.
 
 ## Pipeline stages
 
@@ -78,9 +78,21 @@ library function.
   (stub), 10 and 11 on one panel offline; its output in the README is from
   a real run. Writing it surfaced three limits that are now listed below.
 
+- 2026-12-26: CI and a repo ruff config. `pyproject.toml` lists the ruff
+  rules (`E4`, `E7`, `E9`, `F`, `W`, `I`, `UP`, `B`), so `ruff check .`
+  no longer takes its rule set from the machine running it. The 51 findings
+  under those rules are fixed: unused imports, import order and
+  `Optional[...]` annotations, an import in the middle of
+  `render/stub.py` and of `tests/test_layout.py`, an unused loop index and
+  an `l` variable in `letter/balloons.py`, and unused test variables. Two of
+  those variables now back an assertion: adding a drift failure keeps the
+  existing negative block, and a RETRY leaves it unchanged. `UtteranceType`
+  keeps its `str` mixin (StrEnum would change its `str()` output).
+  `.github/workflows/ci.yml` runs ruff 0.17.8, pytest and
+  `examples/one_panel.py` on Python 3.12. 144 tests, unchanged in number.
+
 ## Known issues
 
-- No CI workflow.
 - Drift gate layer 1 (face-embedding cosine check) is described in
   `drift/gate.py` and has a `COSINE_THRESHOLD` constant but no code; only
   the vision-judge layer runs.
@@ -88,10 +100,6 @@ library function.
   from the top of the panel on the speaker's side.
 - `.env.example` lists the API keys, but nothing loads a `.env` file
   (`python-dotenv` is in `requirements.txt` and never imported).
-- `ruff check .` reports 53 findings, all from before 2026-11-09: mostly
-  unused imports and import order, plus unused variables in three tests.
-  There is no ruff config in the repo, so the rule set comes from the
-  machine running it.
 - `.gitignore` ignores `*.pdf`, so a dossier PDF under `docs/dossier/` will
   need an exception.
 - The Notion page names `gemini-3.1-flash-image` as the target renderer; the
@@ -99,7 +107,6 @@ library function.
 
 ## Next
 
-1. CI: run pytest and ruff on push.
-2. Dossier.
-3. Stage 1, 4, 6 and 12 work, or an end-to-end runner over the stages that
+1. Dossier.
+2. Stage 1, 4, 6 and 12 work, or an end-to-end runner over the stages that
    exist.
