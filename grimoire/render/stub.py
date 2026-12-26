@@ -9,11 +9,13 @@ To swap in Gemini: replace _call_api() with the real call.
 The CompiledPrompt schema is model-agnostic.
 """
 from __future__ import annotations
-import os
+
 import asyncio
 import base64
+import os
 from dataclasses import dataclass
 from pathlib import Path
+
 from grimoire.prompt.compiler import CompiledPrompt
 
 
@@ -24,10 +26,7 @@ class RenderResult:
     model_used: str
     resolution: str
     success: bool
-    error: Optional[str] = None
-
-
-from typing import Optional
+    error: str | None = None
 
 
 async def render_panel(

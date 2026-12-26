@@ -1,13 +1,18 @@
 """Drift gate tests — stub LLM, no image files needed."""
 import asyncio
 import json
-import pytest
 from pathlib import Path
+
+import pytest
+
 from grimoire.bible.character import CharacterRecord
 from grimoire.drift.gate import (
-    judge_panel, accumulate_failures,
-    InvariantCheck, CharacterDriftReport, PanelDriftReport,
-    MAX_RETRIES, GateDecision,
+    MAX_RETRIES,
+    CharacterDriftReport,
+    InvariantCheck,
+    PanelDriftReport,
+    accumulate_failures,
+    judge_panel,
 )
 
 BIBLE_PATH = Path(__file__).parent.parent / "data/bible/xara/character.yaml"
@@ -104,6 +109,7 @@ def test_accumulate_failures_updates_negative_block():
     updated = accumulate_failures(report, {char.id: char})
     # RETRY does not accumulate (only ESCALATE with human confirmation does)
     assert char.id not in updated   # not updated on RETRY
+    assert char.visual.negative_block == original_neg
 
 
 def _wrap_all_pass(char: CharacterRecord, template: str):

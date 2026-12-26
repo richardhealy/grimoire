@@ -1,11 +1,18 @@
 """Layout and lettering tests — no API calls, no image files needed."""
-import pytest
-from grimoire.bible.panel import PanelSpec, BalloonSpec
+import xml.etree.ElementTree as ET
+
+from grimoire.bible.panel import BalloonSpec, PanelSpec
 from grimoire.layout.page import (
-    PageLayout, LayoutPanel, layout_six_panel_grid, layout_splash,
-    TRIM_W_PX, TRIM_H_PX, BLEED_PX, TOTAL_W, TOTAL_H,
+    BLEED_PX,
+    TOTAL_H,
+    TOTAL_W,
+    TRIM_H_PX,
+    TRIM_W_PX,
+    LayoutPanel,
+    layout_six_panel_grid,
+    layout_splash,
 )
-from grimoire.letter.balloons import place_balloons, composite_lettering
+from grimoire.letter.balloons import composite_lettering, place_balloons
 
 
 def make_panel_spec(pid="p01_01", cast=None, balloons=None) -> PanelSpec:
@@ -132,8 +139,6 @@ def test_composite_lettering_adds_text_layer():
 # namespace are unknown to an SVG viewer and are not drawn, so a page whose
 # balloons sit outside it looks unlettered.
 
-import xml.etree.ElementTree as ET
-
 SVG_NS = "http://www.w3.org/2000/svg"
 
 
@@ -142,7 +147,7 @@ def _lettered_page(texts=("Don't.",)):
     panels = [(make_panel_spec(f"p01_0{i + 1}"), "img.png") for i in range(len(texts))]
     layout = layout_six_panel_grid(1, panels)
     base_svg = layout.to_svg()
-    for lp, text in zip(layout.panels, texts):
+    for lp, text in zip(layout.panels, texts, strict=True):
         lp.panel_spec.balloons = [BalloonSpec("xara_nightwhisper", "left", order=1, text=text)]
     return composite_lettering(base_svg, layout.panels, BLEED_PX, LIVE_PX)
 

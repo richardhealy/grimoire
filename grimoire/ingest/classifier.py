@@ -13,15 +13,15 @@ Key insight from the spec:
 - TABLE_TALK is discarded
 """
 from __future__ import annotations
-import asyncio
-import json
+
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Optional
 
 
-class UtteranceType(str, Enum):
+# StrEnum (ruff UP042) would change str() and f-string output from
+# "UtteranceType.MECHANICS" to "MECHANICS", so the str mixin stays.
+class UtteranceType(str, Enum):  # noqa: UP042
     IN_CHARACTER     = "IN_CHARACTER"      # dialogue spoken as the PC
     DECLARED_ACTION  = "DECLARED_ACTION"   # third-person intent → panel action
     DM_NARRATION     = "DM_NARRATION"      # caption boxes / panel description
@@ -33,7 +33,7 @@ class UtteranceType(str, Enum):
 @dataclass
 class Utterance:
     speaker_id: str         # "Speaker_1", "DM", or mapped character name
-    speaker_name: Optional[str]   # resolved character name after speaker map
+    speaker_name: str | None   # resolved character name after speaker map
     raw_text: str
     utterance_type: UtteranceType
     intensity_signal: float = 0.0   # 0-1, from mechanics (nat 20, near-TPK, etc.)
@@ -102,7 +102,7 @@ def _mechanics_intensity(text: str) -> float:
     return 0.3  # low-intensity mechanics
 
 
-def _classify_by_rule(speaker_id: str, text: str, dm_id: str) -> Optional[UtteranceType]:
+def _classify_by_rule(speaker_id: str, text: str, dm_id: str) -> UtteranceType | None:
     """
     Apply deterministic classification rules.
     Returns None if the utterance needs LLM disambiguation.
@@ -140,7 +140,7 @@ def _classify_by_rule(speaker_id: str, text: str, dm_id: str) -> Optional[Uttera
 def classify_transcript(
     raw_lines: list[tuple[str, str]],   # [(speaker_id, text), ...]
     dm_id: str = "DM",
-    speaker_map: Optional[dict[str, str]] = None,
+    speaker_map: dict[str, str] | None = None,
 ) -> ClassifiedTranscript:
     """
     Classify a list of (speaker_id, text) pairs.

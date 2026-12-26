@@ -72,6 +72,11 @@ pytest
 144 tests, about a second, no network and no API keys: every LLM call in the
 tests goes through a fake client.
 
+Lint with `ruff check .`. The rule set is in `pyproject.toml`, so the result
+does not depend on a ruff config on your machine. CI
+(`.github/workflows/ci.yml`) runs ruff 0.17.8, the tests and
+`examples/one_panel.py` on every push to main and every pull request.
+
 ## Try it
 
 `examples/one_panel.py` runs the stages that exist on one panel of the
@@ -150,8 +155,6 @@ tests/         pytest suite
   embed the images.
 - Lettering stacks balloons from the top of the panel on the speaker's side;
   it does not read the panel's `negative_space` field.
-- `ruff check .` reports 53 findings (unused imports, import order and a few
-  unused test variables). There is no ruff config and no CI yet.
 - `data/` is not part of the wheel; every loader takes a path.
 
 ## Docs

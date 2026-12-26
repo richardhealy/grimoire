@@ -15,5 +15,14 @@ llm = ["anthropic>=0.40"]
 # Live image rendering; without it the stub renderer writes placeholder PNGs
 gemini = ["google-generativeai>=0.8"]
 
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+# Listed explicitly so the result does not depend on a ruff config on the
+# machine running it, or change with a ruff upgrade (CI pins ruff too).
+# E501 (line length) is left out: the code is not run through ruff format.
+select = ["E4", "E7", "E9", "F", "W", "I", "UP", "B"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

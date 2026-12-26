@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-26
+
+### Added
+
+- CI (`.github/workflows/ci.yml`): on every push to main and every pull
+  request, installs the package with `requirements.txt` and ruff 0.17.8 on
+  Python 3.12, then runs `ruff check .`, `pytest -v` and
+  `examples/one_panel.py`.
+- A ruff rule set in `pyproject.toml` (`E4`, `E7`, `E9`, `F`, `W`, `I`,
+  `UP`, `B`). Before, the repo had no ruff config, so `ruff check .` used
+  whatever config the machine had.
+
+### Changed
+
+- The 51 lint findings under that rule set are fixed: unused imports,
+  import order, `Optional[X]` written as `X | None`, imports moved to the
+  top of `grimoire/render/stub.py` and `tests/test_layout.py`, and an
+  unused loop index and an `l` variable in `grimoire/letter/balloons.py`.
+  No behaviour change.
+- Two tests that stored the negative block and never used it now assert on
+  it: `test_drift_failure_accumulates_in_negative` checks the existing
+  entries are kept, and `test_accumulate_failures_updates_negative_block`
+  checks a RETRY leaves the block unchanged.
+
 ## 2026-12-21
 
 ### Added

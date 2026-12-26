@@ -1,10 +1,12 @@
 """Voice lock tests — stub LLM."""
 import asyncio
 import json
-import pytest
 from pathlib import Path
+
+import pytest
+
 from grimoire.bible.character import CharacterRecord
-from grimoire.script.voice import rewrite_line, judge_line, lock_dialogue, _quick_check
+from grimoire.script.voice import _quick_check, judge_line, lock_dialogue, rewrite_line
 
 BIBLE_PATH = Path(__file__).parent.parent / "data/bible/xara/character.yaml"
 
@@ -81,7 +83,6 @@ def test_judge_rejects_ambiguous_line():
 
 def test_lock_dialogue_retries_on_violation():
     char = CharacterRecord.from_yaml(BIBLE_PATH)
-    call_count = [0]
     responses = [
         "I honestly feel like this is an amazing journey.",  # violates lexicon_no
         "Worth it.",                                          # clean

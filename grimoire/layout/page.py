@@ -13,11 +13,11 @@ Print spec (§10):
   At 300 DPI: 1987.5 × 3075 px (trim), +75px bleed all round → 2137.5 × 3225 px
 """
 from __future__ import annotations
+
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
-from typing import Optional
-from grimoire.bible.panel import PanelSpec
 
+from grimoire.bible.panel import PanelSpec
 
 # ── Print dimensions in pixels at 300 DPI ────────────────────────────────────
 

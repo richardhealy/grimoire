@@ -12,13 +12,13 @@ Design rules:
 - No text is ever in the rendered image (enforced by the negative block)
 """
 from __future__ import annotations
-import xml.etree.ElementTree as ET
-import textwrap
-from dataclasses import dataclass
-from typing import Literal
-from grimoire.bible.panel import BalloonSpec, PanelSpec
-from grimoire.layout.page import LayoutPanel, GUTTER_PX
 
+import textwrap
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+
+from grimoire.bible.panel import BalloonSpec
+from grimoire.layout.page import GUTTER_PX, LayoutPanel
 
 BALLOON_FONT = "Komika Title"          # fallback to system sans-serif
 BALLOON_FONT_SIZE = 28                 # px at 300 DPI
@@ -50,7 +50,7 @@ def _wrap_text(text: str, chars: int = CHARS_PER_LINE) -> list[str]:
 def _balloon_dimensions(text: str) -> tuple[float, float]:
     """Estimate balloon width and height from text."""
     lines = _wrap_text(text)
-    w = max(len(l) for l in lines) * (BALLOON_FONT_SIZE * 0.55) + 2 * BALLOON_PADDING_X
+    w = max(len(line) for line in lines) * (BALLOON_FONT_SIZE * 0.55) + 2 * BALLOON_PADDING_X
     h = len(lines) * (BALLOON_FONT_SIZE * 1.3) + 2 * BALLOON_PADDING_Y
     return w, h
 
@@ -70,7 +70,7 @@ def place_balloons(
     # Stack balloons top-to-bottom in the negative space
     y_cursor = abs_y + BALLOON_PADDING_Y * 2
 
-    for i, bal in enumerate(balloons_sorted):
+    for bal in balloons_sorted:
         if not bal.text:
             continue
 

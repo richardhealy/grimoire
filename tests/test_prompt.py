@@ -1,10 +1,12 @@
 """Prompt compiler tests — deterministic, no API calls."""
-import pytest
 from pathlib import Path
+
+import pytest
+
 from grimoire.bible.character import CharacterRecord
+from grimoire.bible.panel import PanelSpec
 from grimoire.bible.style import StyleRecord
-from grimoire.bible.panel import PanelSpec, BalloonSpec
-from grimoire.prompt.compiler import compile_prompt, assert_under_reference_budget
+from grimoire.prompt.compiler import assert_under_reference_budget, compile_prompt
 
 BIBLE_PATH = Path(__file__).parent.parent / "data/bible/xara/character.yaml"
 STYLE_PATH = Path(__file__).parent.parent / "data/style/sharran_noir.yaml"

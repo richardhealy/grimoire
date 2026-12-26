@@ -7,17 +7,18 @@ Everything the pipeline generates is compiled from this record.
 A drift failure is a failed build, not a bad prompt.
 """
 from __future__ import annotations
+
 from dataclasses import dataclass, field
-from typing import Optional
-import yaml
 from pathlib import Path
+
+import yaml
 
 
 @dataclass
 class WardrobeState:
     id: str
     refs: list[str]
-    note: Optional[str] = None
+    note: str | None = None
 
 
 @dataclass
@@ -42,7 +43,7 @@ class VisualRecord:
     detail_refs: list[str] = field(default_factory=list)
     wardrobe_states: list[WardrobeState] = field(default_factory=list)
 
-    def wardrobe(self, state_id: str) -> Optional[WardrobeState]:
+    def wardrobe(self, state_id: str) -> WardrobeState | None:
         return next((w for w in self.wardrobe_states if w.id == state_id), None)
 
 
@@ -101,7 +102,7 @@ class CharacterRecord:
             self.visual.negative_block = existing + f",\n    {addition}"
 
     @classmethod
-    def from_yaml(cls, path: str | Path) -> "CharacterRecord":
+    def from_yaml(cls, path: str | Path) -> CharacterRecord:
         data = yaml.safe_load(Path(path).read_text())
         v = data["visual"]
         refs = v.get("refs", {})
