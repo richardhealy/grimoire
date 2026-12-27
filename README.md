@@ -69,8 +69,9 @@ The base install only needs PyYAML. Two extras add the live paths:
 pytest
 ```
 
-144 tests, about a second, no network and no API keys: every LLM call in the
-tests goes through a fake client.
+156 tests, about a second, no network and no API keys: every LLM call in the
+tests goes through a fake client (one test drives the real Anthropic SDK
+against a mocked HTTP transport).
 
 Lint with `ruff check .`. The rule set is in `pyproject.toml`, so the result
 does not depend on a ruff config on your machine. CI
@@ -120,6 +121,14 @@ lists them, but nothing loads a `.env` file, so export them in the shell:
 The image model comes from the style record's `render_config.model`
 (`gemini-3.1-flash-image` when the YAML does not set one).
 
+The drift judge is sent the rendered panel as an image, and the character's
+first canonical reference (`visual.refs.canonical[0]` in the bible) as a
+second image when that file exists; paths are read relative to the working
+directory. The image format is read from the file's first bytes (PNG, JPEG,
+GIF or WebP). A panel that is missing or is not one of those formats raises
+before any API call. Passing your own callable as `llm_client` gets the text
+prompt only, as `(system, user)`.
+
 ## Layout
 
 ```
@@ -153,6 +162,10 @@ tests/         pytest suite
   stub's placeholder is a 1x1 white PNG.
 - The page SVG links each panel image by the path it was given; it does not
   embed the images.
+- The drift judge sends images as they are, without resizing, so a panel
+  over the Anthropic API's per-image size limit is refused by the API. The
+  example bible's reference images (`refs/xara/...`) are not in the repo, so
+  with it the judge sees the panel and no model sheet.
 - Lettering stacks balloons from the top of the panel on the speaker's side;
   it does not read the panel's `negative_space` field.
 - `data/` is not part of the wheel; every loader takes a path.

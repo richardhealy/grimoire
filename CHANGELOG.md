@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-27
+
+### Fixed
+
+- The drift gate's live judge (stage 9) is now shown the panel. The
+  Anthropic call used to send text only, naming the panel's file path and
+  the model sheet's path, so the vision model never received either image
+  and its verdicts were guesses. `judge_panel` now sends the panel as a
+  base64 image block and the character's first canonical reference as a
+  second one when that file exists, before the text prompt. The media type
+  is read from the file's leading bytes (PNG, JPEG, GIF or WebP).
+
+### Changed
+
+- `judge_panel` with the Anthropic client raises `FileNotFoundError` when
+  the panel image does not exist and `ValueError` when it is not one of
+  those four formats, before any API call. Callable clients still receive
+  the text prompt as `(system, user)` and are not affected.
+- The judge's prompt reads `Panel image: <path> (attached as image 1)` and
+  `Model sheet: <path> (attached as image 2)`, or `Model sheet: not
+  available` when the reference file does not exist (before, it printed the
+  path either way).
+
 ## 2026-12-26
 
 ### Added

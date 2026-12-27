@@ -1,7 +1,7 @@
 # Progress
 
 Status against the pipeline on the grimoire Notion page (12 stages). Checked
-against the code on 2026-10-06; Known issues updated on 2026-12-26.
+against the code on 2026-10-06; Known issues updated on 2026-12-27.
 
 ## Pipeline stages
 
@@ -15,7 +15,7 @@ against the code on 2026-10-06; Known issues updated on 2026-12-26.
 | 6 | Panel plan | `PanelSpec` type and its validation only; nothing turns a script into panels | `grimoire/bible/panel.py` |
 | 7 | Prompt compiler | Built and tested (deterministic) | `grimoire/prompt/compiler.py` |
 | 8 | Render | Stub renderer writes placeholder PNGs; the Gemini path is written but has never been run | `grimoire/render/stub.py` |
-| 9 | Drift gate | Built and tested with fake clients, including negative-block accumulation | `grimoire/drift/gate.py` |
+| 9 | Drift gate | Built and tested with fake clients, including negative-block accumulation; the live judge is sent the panel and model sheet as images (since 2026-12-27) | `grimoire/drift/gate.py` |
 | 10 | Page layout (SVG) | Six-panel grid and splash built and tested | `grimoire/layout/page.py` |
 | 11 | Lettering | Balloon placement and SVG overlay built and tested; the lettered page checked in Chrome on 2026-12-14 | `grimoire/letter/balloons.py` |
 | 12 | Print export (PDF/X) | Not built | |
@@ -91,6 +91,21 @@ library function.
   `.github/workflows/ci.yml` runs ruff 0.17.8, pytest and
   `examples/one_panel.py` on Python 3.12. 144 tests, unchanged in number.
 
+- 2026-12-27: the drift judge is shown the panel it judges. Before, the
+  live Anthropic call sent only text: the prompt named the panel's file
+  path (`Image: output/p01_01_attempt1.png`) and the model sheet's path,
+  and no image went with it, so the vision judge could not see what it was
+  scoring and every verdict was a guess. The call now sends the panel as a
+  base64 image block, then the first canonical reference as a second image
+  when the file exists, then the text, which says which image is which.
+  The media type comes from the file's leading bytes (PNG, JPEG, GIF,
+  WebP), since renders are saved as `.png` whatever the model returned. A
+  missing panel raises `FileNotFoundError` and a file in another format
+  `ValueError`, both before any API call. Callable clients (the tests'
+  fakes) still get `(system, user)` text. 12 tests added in
+  `tests/test_drift_images.py`, one through the real SDK with a mocked
+  transport (156 in total).
+
 ## Known issues
 
 - Drift gate layer 1 (face-embedding cosine check) is described in
@@ -104,6 +119,11 @@ library function.
   need an exception.
 - The Notion page names `gemini-3.1-flash-image` as the target renderer; the
   Gemini path in `render/stub.py` has not been run against the live API.
+- The drift judge sends images without resizing them, so a panel over the
+  Anthropic API's per-image size limit is refused by the API rather than
+  downscaled first. Not yet checked against the live API.
+- The voice judge's and drift judge's model calls have only been run
+  against fakes and a mocked transport, never the live API.
 
 ## Next
 

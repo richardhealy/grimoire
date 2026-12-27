@@ -23,9 +23,12 @@ headline metric. Track it per issue.
 from __future__ import annotations
 
 import asyncio
+import base64
 import os
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Literal
 
 from grimoire.bible.character import CharacterRecord
@@ -67,8 +70,8 @@ class PanelDriftReport:
 
 DRIFT_JUDGE_SYSTEM = """\
 You are a visual consistency judge for a comic book production pipeline.
-You receive: a rendered panel image, a character model sheet, and a list
-of visual invariants that must always be true.
+You receive: a rendered panel image, the character's model sheet when one
+is available, and a list of visual invariants that must always be true.
 
 Score each invariant as PASS, FAIL, or UNCLEAR (if the relevant feature
 is obscured, too small, or in shadow to be certain).
@@ -144,18 +147,21 @@ async def _judge_character(
     llm_client: Any,
 ) -> CharacterDriftReport:
     """Judge one character's invariants in a panel."""
+    sheet = _model_sheet_path(character)
+    images = [panel_image_path] + ([sheet] if sheet else [])
+    sheet_line = f"{sheet} (attached as image 2)" if sheet else "not available"
     prompt = f"""PANEL: {panel_id} (attempt {attempt})
 CHARACTER: {character.display_name}
 
 INVARIANTS TO CHECK:
 {chr(10).join(f'- {inv}' for inv in character.visual.invariants)}
 
-Image: {panel_image_path}
-Model sheet: {character.visual.canonical_refs[0] if character.visual.canonical_refs else 'not available'}
+Panel image: {panel_image_path} (attached as image 1)
+Model sheet: {sheet_line}
 
 Check each invariant against what is visible in the panel."""
 
-    raw = await _call_llm(llm_client, DRIFT_JUDGE_SYSTEM, prompt)
+    raw = await _call_llm(llm_client, DRIFT_JUDGE_SYSTEM, prompt, images)
 
     try:
         data = parse_json_object(raw)
@@ -348,21 +354,81 @@ def accumulate_failures(
     return updated
 
 
+def _model_sheet_path(character: CharacterRecord) -> str | None:
+    """The first canonical reference, if that file exists; the judge is shown it."""
+    refs = character.visual.canonical_refs
+    if refs and Path(refs[0]).is_file():
+        return refs[0]
+    return None
+
+
+# Leading bytes of the image formats the Anthropic API accepts. The media
+# type is read from the file, not its name: renders are saved as .png
+# whatever format the image model returned.
+_IMAGE_SIGNATURES = [
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"GIF87a", "image/gif"),
+    (b"GIF89a", "image/gif"),
+]
+
+
+def _image_media_type(data: bytes) -> str | None:
+    for signature, media_type in _IMAGE_SIGNATURES:
+        if data.startswith(signature):
+            return media_type
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def _image_block(path: str) -> dict[str, Any]:
+    """An Anthropic image content block holding the file at path, base64-encoded."""
+    try:
+        data = Path(path).read_bytes()
+    except FileNotFoundError:
+        raise FileNotFoundError(f"drift gate: image not found: {path}") from None
+    media_type = _image_media_type(data)
+    if media_type is None:
+        raise ValueError(f"drift gate: {path} is not a PNG, JPEG, GIF or WebP image")
+    return {
+        "type": "image",
+        "source": {
+            "type": "base64",
+            "media_type": media_type,
+            "data": base64.b64encode(data).decode("ascii"),
+        },
+    }
+
+
 def _build_client() -> Any:
     from anthropic import Anthropic
     return {"type": "anthropic", "client": Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])}
 
 
-async def _call_llm(client: Any, system: str, user: str) -> str:
+async def _call_llm(
+    client: Any,
+    system: str,
+    user: str,
+    images: Sequence[str] = (),
+) -> str:
+    """
+    Ask the judge. A callable client (test doubles, custom adapters) gets the
+    text only, as (system, user). The Anthropic client is sent each image as
+    a content block, before the text, so the vision model sees the panel and
+    model sheet rather than their file names.
+    """
     if callable(client):
         return client(system, user)
     model = os.getenv("LLM_MODEL", "claude-sonnet-4-6")
     if isinstance(client, dict) and client.get("type") == "anthropic":
+        content = [_image_block(path) for path in images]
+        content.append({"type": "text", "text": user})
         resp = await asyncio.to_thread(
             client["client"].messages.create,
             model=model, max_tokens=1024,
             system=system,
-            messages=[{"role": "user", "content": user}],
+            messages=[{"role": "user", "content": content}],
         )
         return resp.content[0].text
     raise ValueError(f"Unknown client: {type(client)}")
