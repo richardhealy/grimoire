@@ -1,7 +1,7 @@
 # Progress
 
 Status against the pipeline on the grimoire Notion page (12 stages). Checked
-against the code on 2026-10-06; Known issues updated on 2026-12-27.
+against the code on 2026-10-06; Known issues updated on 2026-12-30.
 
 ## Pipeline stages
 
@@ -17,7 +17,7 @@ against the code on 2026-10-06; Known issues updated on 2026-12-27.
 | 8 | Render | Stub renderer writes placeholder PNGs; the Gemini path is written but has never been run | `grimoire/render/stub.py` |
 | 9 | Drift gate | Built and tested with fake clients, including negative-block accumulation; the live judge is sent the panel and model sheet as images (since 2026-12-27) | `grimoire/drift/gate.py` |
 | 10 | Page layout (SVG) | Six-panel grid and splash built and tested | `grimoire/layout/page.py` |
-| 11 | Lettering | Balloon placement and SVG overlay built and tested; the lettered page checked in Chrome on 2026-12-14 | `grimoire/letter/balloons.py` |
+| 11 | Lettering | Balloon placement and SVG overlay built and tested, following the panel's `negative_space` since 2026-12-30; lettered pages checked in Chrome on 2026-12-14 and 2026-12-30 | `grimoire/letter/balloons.py` |
 | 12 | Print export (PDF/X) | Not built | |
 
 There is no entry point that runs the stages end to end: each stage is a
@@ -106,13 +106,27 @@ library function.
   `tests/test_drift_images.py`, one through the real SDK with a mocked
   transport (156 in total).
 
+- 2026-12-30: lettering (stage 11) puts balloons where the panel's
+  `negative_space` says. Before, `place_balloons` never read the field and
+  always stacked balloons from the top, so a panel composed with "lower
+  third clear" had its balloons over the art at the top and the clear area
+  left empty. `read_negative_space` now reads the field's position words:
+  upper or top stacks from the top as before, lower or bottom ends the
+  stack at the panel's bottom with tails pointing up at the speaker,
+  middle or centre centres it, and left or right moves balloons whose
+  speaker anchor is centre, top or bottom (a left or right speaker anchor
+  still wins). Text with no position word reads as top. 26 tests added in
+  `tests/test_lettering_negative_space.py` (182 in total); the example's
+  page is unchanged byte for byte.
+
 ## Known issues
 
 - Drift gate layer 1 (face-embedding cosine check) is described in
   `drift/gate.py` and has a `COSINE_THRESHOLD` constant but no code; only
   the vision-judge layer runs.
-- Lettering ignores the panel's `negative_space` field: balloons are stacked
-  from the top of the panel on the speaker's side.
+- Lettering reads only the position words in `negative_space`; sizes
+  ("third", "quarter") are ignored, and a balloon stack taller than the
+  panel runs past its edge.
 - `.env.example` lists the API keys, but nothing loads a `.env` file
   (`python-dotenv` is in `requirements.txt` and never imported).
 - `.gitignore` ignores `*.pdf`, so a dossier PDF under `docs/dossier/` will

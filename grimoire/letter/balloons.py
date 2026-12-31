@@ -9,10 +9,13 @@ Design rules:
 - Text is editable after the fact — a typo costs nothing
 - Reading order is ENFORCED by the 'order' field, never by hope
 - Tail anchors to the declared side of the balloon
+- Balloons sit in the panel's declared negative space (top, middle or
+  bottom, and left or right when the speaker's side does not decide it)
 - No text is ever in the rendered image (enforced by the negative block)
 """
 from __future__ import annotations
 
+import re
 import textwrap
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -55,6 +58,32 @@ def _balloon_dimensions(text: str) -> tuple[float, float]:
     return w, h
 
 
+_WORD = re.compile(r"[a-z]+")
+_VERTICAL = {
+    "upper": "top", "top": "top",
+    "lower": "bottom", "bottom": "bottom",
+    "middle": "middle", "centre": "middle", "center": "middle",
+}
+_SIDES = {"left", "right"}
+
+
+def read_negative_space(text: str) -> tuple[str, str | None]:
+    """
+    Read a panel's free-text negative_space field.
+
+    Returns (vertical, side). vertical is "top", "middle" or "bottom": the
+    first of upper/top, lower/bottom or middle/centre/center in the text.
+    "centre" counts as middle only when no upper or lower word comes
+    before it, so "upper centre" is top. side is "left", "right" or None.
+    Text that names no vertical position reads as top, which is where
+    balloons went before this field was read.
+    """
+    words = _WORD.findall(text.lower())
+    vertical = next((_VERTICAL[w] for w in words if w in _VERTICAL), "top")
+    side = next((w for w in words if w in _SIDES), None)
+    return vertical, side
+
+
 def place_balloons(
     panel: LayoutPanel,
     abs_x: int = 0,
@@ -62,33 +91,48 @@ def place_balloons(
 ) -> list[PlacedBalloon]:
     """
     Place balloons for a panel in reading order.
-    Each balloon is anchored to the declared side of its speaker.
+
+    The stack goes where the panel's negative_space says: from the top
+    down, centred on the middle, or ending at the bottom. Reading order
+    always runs top to bottom within the stack. A balloon anchored left or
+    right goes on its speaker's side; one anchored centre, top or bottom
+    takes the side the negative space names, or the panel's centre.
+    The tail points down at the speaker from a top or middle stack and up
+    from a bottom stack.
     """
+    vertical, side = read_negative_space(panel.panel_spec.negative_space)
+    balloons_sorted = [
+        b for b in sorted(panel.panel_spec.balloons, key=lambda b: b.order) if b.text
+    ]
+    sizes = [_balloon_dimensions(b.text) for b in balloons_sorted]
+    stack_h = sum(h for _, h in sizes) + GUTTER_PX * max(len(sizes) - 1, 0)
+
+    if vertical == "bottom":
+        y_cursor = abs_y + panel.h - BALLOON_PADDING_Y * 2 - stack_h
+    elif vertical == "middle":
+        y_cursor = abs_y + (panel.h - stack_h) / 2
+    else:
+        y_cursor = abs_y + BALLOON_PADDING_Y * 2
+
     placed = []
-    balloons_sorted = sorted(panel.panel_spec.balloons, key=lambda b: b.order)
+    for bal, (w, h) in zip(balloons_sorted, sizes, strict=True):
+        horizontal = bal.anchor if bal.anchor in _SIDES else side
 
-    # Stack balloons top-to-bottom in the negative space
-    y_cursor = abs_y + BALLOON_PADDING_Y * 2
-
-    for bal in balloons_sorted:
-        if not bal.text:
-            continue
-
-        w, h = _balloon_dimensions(bal.text)
-
-        # X position based on anchor side
-        if bal.anchor in ("left",):
+        if horizontal == "left":
             cx = abs_x + w / 2 + BALLOON_PADDING_X
             tail_x = abs_x + w * 0.3
-        elif bal.anchor in ("right",):
+        elif horizontal == "right":
             cx = abs_x + panel.w - w / 2 - BALLOON_PADDING_X
             tail_x = abs_x + panel.w - w * 0.3
-        else:  # centre or top/bottom
+        else:
             cx = abs_x + panel.w / 2
             tail_x = cx
 
         cy = y_cursor + h / 2
-        tail_y = cy + h / 2 + TAIL_LENGTH * 0.6
+        if vertical == "bottom":
+            tail_y = cy - h / 2 - TAIL_LENGTH * 0.6
+        else:
+            tail_y = cy + h / 2 + TAIL_LENGTH * 0.6
 
         placed.append(PlacedBalloon(
             balloon_spec=bal,
@@ -110,10 +154,11 @@ def render_balloon_svg(pb: PlacedBalloon) -> ET.Element:
     y0 = pb.y - pb.height / 2
     rx = pb.height * 0.4   # rounded corners
 
-    # Tail polygon (simple triangle)
+    # Tail polygon (simple triangle), from the edge facing the tail tip
+    edge_y = pb.y - pb.height / 2 if pb.tail_y < pb.y else pb.y + pb.height / 2
     tail_pts = (
-        f"{pb.x - 8},{pb.y + pb.height / 2} "
-        f"{pb.x + 8},{pb.y + pb.height / 2} "
+        f"{pb.x - 8},{edge_y} "
+        f"{pb.x + 8},{edge_y} "
         f"{pb.tail_x},{pb.tail_y}"
     )
     ET.SubElement(g, "polygon", {

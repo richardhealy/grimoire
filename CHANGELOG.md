@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-30
+
+### Fixed
+
+- Lettering (stage 11) now follows the panel's `negative_space` field.
+  `place_balloons` used to ignore it and always stack balloons from the top
+  of the panel, so a panel drawn with "lower third clear" was lettered over
+  the art at the top. A lower or bottom space now ends the stack at the
+  panel's bottom with the tails pointing up, a middle or centre space
+  centres it, and an upper or top space (or text with no position word)
+  stacks from the top as before.
+
+### Added
+
+- `read_negative_space(text)` in `grimoire/letter/balloons.py` returns the
+  vertical position (`top`, `middle` or `bottom`) and side (`left`,
+  `right` or `None`) named in a `negative_space` string.
+
+### Changed
+
+- A balloon anchored centre, top or bottom takes the side named in
+  `negative_space` ("upper left", "lower right"); left and right speaker
+  anchors are unchanged.
+- The tail is drawn from the balloon edge that faces its tip, so a tail
+  pointing up leaves the top edge.
+
 ## 2026-12-27
 
 ### Fixed

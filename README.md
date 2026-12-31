@@ -37,7 +37,7 @@ The full stage-by-stage state is in [PROGRESS.md](PROGRESS.md); in short:
 | 8 | Render | Stub writes a placeholder PNG; the Gemini path has never been run |
 | 9 | Drift gate | Built (layer 2, the vision judge) |
 | 10 | Page layout | Six-panel grid and splash page as SVG |
-| 11 | Lettering | Balloons and tails as an SVG overlay |
+| 11 | Lettering | Balloons and tails as an SVG overlay, placed in the panel's declared negative space |
 | 12 | Print export (PDF/X) | Not built |
 
 ## Install
@@ -166,8 +166,11 @@ tests/         pytest suite
   over the Anthropic API's per-image size limit is refused by the API. The
   example bible's reference images (`refs/xara/...`) are not in the repo, so
   with it the judge sees the panel and no model sheet.
-- Lettering stacks balloons from the top of the panel on the speaker's side;
-  it does not read the panel's `negative_space` field.
+- Lettering reads only the position words in the panel's `negative_space`
+  field (upper or top, middle or centre, lower or bottom, left, right).
+  Sizes such as "third" or "quarter" are ignored, text with no position
+  word is read as top, and a stack taller than the panel runs past its
+  edge rather than shrinking or wrapping.
 - `data/` is not part of the wheel; every loader takes a path.
 
 ## Docs
