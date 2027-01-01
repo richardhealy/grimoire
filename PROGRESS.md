@@ -1,7 +1,7 @@
 # Progress
 
 Status against the pipeline on the grimoire Notion page (12 stages). Checked
-against the code on 2026-10-06; Known issues updated on 2026-12-30.
+against the code on 2026-10-06; Known issues updated on 2027-01-01.
 
 ## Pipeline stages
 
@@ -17,7 +17,7 @@ against the code on 2026-10-06; Known issues updated on 2026-12-30.
 | 8 | Render | Stub renderer writes placeholder PNGs; the Gemini path is written but has never been run | `grimoire/render/stub.py` |
 | 9 | Drift gate | Built and tested with fake clients, including negative-block accumulation; the live judge is sent the panel and model sheet as images (since 2026-12-27) | `grimoire/drift/gate.py` |
 | 10 | Page layout (SVG) | Six-panel grid and splash built and tested | `grimoire/layout/page.py` |
-| 11 | Lettering | Balloon placement and SVG overlay built and tested, following the panel's `negative_space` since 2026-12-30; lettered pages checked in Chrome on 2026-12-14 and 2026-12-30 | `grimoire/letter/balloons.py` |
+| 11 | Lettering | Balloon placement and SVG overlay built and tested, following the panel's `negative_space` since 2026-12-30 and refusing a stack that does not fit since 2027-01-01; lettered pages checked in Chrome on 2026-12-14 and 2026-12-30 | `grimoire/letter/balloons.py` |
 | 12 | Print export (PDF/X) | Not built | |
 
 There is no entry point that runs the stages end to end: each stage is a
@@ -119,14 +119,30 @@ library function.
   `tests/test_lettering_negative_space.py` (182 in total); the example's
   page is unchanged byte for byte.
 
+- 2027-01-01: lettering (stage 11) refuses balloons that do not fit their
+  panel. Before, `place_balloons` never compared the stack with the
+  panel, so five four-line balloons in a six-panel-grid panel (967 px
+  tall, a 956 px stack) ran to 992 px from an upper space, over the gutter
+  and into the panel below, and started 25 px above the panel from a
+  lower one. `lettering_fit_problems(panel)` now checks that the stack
+  fits the panel's height less 36 px (`STACK_MARGIN`) at the top and
+  bottom and that each balloon fits its width less the side padding, and
+  `place_balloons` raises `LetteringOverflowError` (a `ValueError` whose
+  `problems` name the panel and the sizes) instead of placing them.
+  `composite_lettering` checks every panel before drawing and raises one
+  error listing each panel that does not fit. 17 tests added in
+  `tests/test_lettering_overflow.py` (199 in total); the example's page is
+  unchanged byte for byte.
+
 ## Known issues
 
 - Drift gate layer 1 (face-embedding cosine check) is described in
   `drift/gate.py` and has a `COSINE_THRESHOLD` constant but no code; only
   the vision-judge layer runs.
 - Lettering reads only the position words in `negative_space`; sizes
-  ("third", "quarter") are ignored, and a balloon stack taller than the
-  panel runs past its edge.
+  ("third", "quarter") are ignored. A stack that does not fit is refused,
+  not shrunk or split, and balloon sizes are estimated from the character
+  count rather than measured from the font.
 - `.env.example` lists the API keys, but nothing loads a `.env` file
   (`python-dotenv` is in `requirements.txt` and never imported).
 - `.gitignore` ignores `*.pdf`, so a dossier PDF under `docs/dossier/` will
