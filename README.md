@@ -37,7 +37,7 @@ The full stage-by-stage state is in [PROGRESS.md](PROGRESS.md); in short:
 | 8 | Render | Stub writes a placeholder PNG; the Gemini path has never been run |
 | 9 | Drift gate | Built (layer 2, the vision judge) |
 | 10 | Page layout | Six-panel grid and splash page as SVG |
-| 11 | Lettering | Balloons and tails as an SVG overlay, placed in the panel's declared negative space |
+| 11 | Lettering | Balloons and tails as an SVG overlay, placed in the panel's declared negative space; balloons that do not fit the panel are refused with `LetteringOverflowError` |
 | 12 | Print export (PDF/X) | Not built |
 
 ## Install
@@ -69,7 +69,7 @@ The base install only needs PyYAML. Two extras add the live paths:
 pytest
 ```
 
-156 tests, about a second, no network and no API keys: every LLM call in the
+199 tests, a few seconds, no network and no API keys: every LLM call in the
 tests goes through a fake client (one test drives the real Anthropic SDK
 against a mocked HTTP transport).
 
@@ -168,9 +168,15 @@ tests/         pytest suite
   with it the judge sees the panel and no model sheet.
 - Lettering reads only the position words in the panel's `negative_space`
   field (upper or top, middle or centre, lower or bottom, left, right).
-  Sizes such as "third" or "quarter" are ignored, text with no position
-  word is read as top, and a stack taller than the panel runs past its
-  edge rather than shrinking or wrapping.
+  Sizes such as "third" or "quarter" are ignored and text with no position
+  word is read as top. Balloons that do not fit inside the panel (with
+  36 px clear at the top and bottom) are refused with
+  `LetteringOverflowError`, which names the panel and the sizes; nothing
+  shrinks the type or moves text to another panel, so the dialogue has to
+  be cut or the panel split by hand.
+- Balloon sizes are estimated from the character count (0.55 of the font
+  size per character), not measured from the font, so text set in a wider
+  font can come out larger than the fit check allowed for.
 - `data/` is not part of the wheel; every loader takes a path.
 
 ## Docs

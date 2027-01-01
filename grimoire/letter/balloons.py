@@ -12,6 +12,8 @@ Design rules:
 - Balloons sit in the panel's declared negative space (top, middle or
   bottom, and left or right when the speaker's side does not decide it)
 - No text is ever in the rendered image (enforced by the negative block)
+- Balloons stay inside their panel: a stack that does not fit is refused
+  with LetteringOverflowError, never drawn over the gutter or the next panel
 """
 from __future__ import annotations
 
@@ -32,7 +34,22 @@ BALLOON_STROKE = "#000000"
 BALLOON_STROKE_WIDTH = 3
 TAIL_LENGTH = 40
 CHARS_PER_LINE = 20
+STACK_MARGIN = BALLOON_PADDING_Y * 2   # clear space between the stack and the panel's top or bottom edge
 SVG_NS = "http://www.w3.org/2000/svg"
+
+
+class LetteringOverflowError(ValueError):
+    """
+    Raised when a panel's balloons do not fit inside it.
+
+    problems holds one line per fault, each naming the panel, in the same
+    style as PanelSpec.validate(). The fix belongs upstream: shorter
+    dialogue at the script stage or another panel in the plan.
+    """
+
+    def __init__(self, problems: list[str]):
+        self.problems = list(problems)
+        super().__init__("; ".join(self.problems))
 
 
 @dataclass
@@ -84,6 +101,49 @@ def read_negative_space(text: str) -> tuple[str, str | None]:
     return vertical, side
 
 
+def _sized_balloons(panel: LayoutPanel) -> list[tuple[BalloonSpec, float, float]]:
+    """The panel's balloons that have text, in reading order, with (width, height)."""
+    ordered = sorted(panel.panel_spec.balloons, key=lambda b: b.order)
+    return [(b, *_balloon_dimensions(b.text)) for b in ordered if b.text]
+
+
+def _stack_height(sized: list[tuple[BalloonSpec, float, float]]) -> float:
+    return sum(h for _, _, h in sized) + GUTTER_PX * max(len(sized) - 1, 0)
+
+
+def lettering_fit_problems(panel: LayoutPanel) -> list[str]:
+    """
+    Check that a panel's balloons fit inside it. Empty list = they fit.
+
+    The stack, with its gutters, must fit the panel's height less
+    STACK_MARGIN at the top and bottom, and each balloon must fit the
+    panel's width less BALLOON_PADDING_X on each side. These are the same
+    margins place_balloons keeps, so a stack that passes lands inside the
+    panel wherever negative_space puts it.
+    """
+    pid = panel.panel_spec.panel_id
+    sized = _sized_balloons(panel)
+    problems = []
+
+    stack_h = _stack_height(sized)
+    room_h = panel.h - 2 * STACK_MARGIN
+    if sized and stack_h > room_h:
+        problems.append(
+            f"panel {pid}: {len(sized)} balloons stack {stack_h:.0f} px tall, "
+            f"but the panel has {room_h:.0f} px for them "
+            f"({panel.h} px less {STACK_MARGIN} px top and bottom)"
+        )
+
+    room_w = panel.w - 2 * BALLOON_PADDING_X
+    for bal, w, _ in sized:
+        if w > room_w:
+            problems.append(
+                f"panel {pid}: balloon {bal.order} is {w:.0f} px wide, "
+                f"but the panel has {room_w:.0f} px for it"
+            )
+    return problems
+
+
 def place_balloons(
     panel: LayoutPanel,
     abs_x: int = 0,
@@ -99,23 +159,28 @@ def place_balloons(
     takes the side the negative space names, or the panel's centre.
     The tail points down at the speaker from a top or middle stack and up
     from a bottom stack.
+
+    Raises LetteringOverflowError when the balloons do not fit inside the
+    panel (see lettering_fit_problems), instead of drawing them past its
+    edge.
     """
+    problems = lettering_fit_problems(panel)
+    if problems:
+        raise LetteringOverflowError(problems)
+
     vertical, side = read_negative_space(panel.panel_spec.negative_space)
-    balloons_sorted = [
-        b for b in sorted(panel.panel_spec.balloons, key=lambda b: b.order) if b.text
-    ]
-    sizes = [_balloon_dimensions(b.text) for b in balloons_sorted]
-    stack_h = sum(h for _, h in sizes) + GUTTER_PX * max(len(sizes) - 1, 0)
+    sized = _sized_balloons(panel)
+    stack_h = _stack_height(sized)
 
     if vertical == "bottom":
-        y_cursor = abs_y + panel.h - BALLOON_PADDING_Y * 2 - stack_h
+        y_cursor = abs_y + panel.h - STACK_MARGIN - stack_h
     elif vertical == "middle":
         y_cursor = abs_y + (panel.h - stack_h) / 2
     else:
-        y_cursor = abs_y + BALLOON_PADDING_Y * 2
+        y_cursor = abs_y + STACK_MARGIN
 
     placed = []
-    for bal, (w, h) in zip(balloons_sorted, sizes, strict=True):
+    for bal, w, h in sized:
         horizontal = bal.anchor if bal.anchor in _SIDES else side
 
         if horizontal == "left":
@@ -212,7 +277,15 @@ def composite_lettering(
     SVG one, and a viewer ignores elements outside it. So the lettering
     layer takes the page's namespace, and the page is written back with
     that namespace as the default (plain <svg>, <g>, not ns0:svg).
+
+    Every panel is checked before anything is drawn, and one
+    LetteringOverflowError lists the faults of every panel whose balloons
+    do not fit.
     """
+    problems = [p for panel in panels for p in lettering_fit_problems(panel)]
+    if problems:
+        raise LetteringOverflowError(problems)
+
     root = ET.fromstring(page_svg.split("?>", 1)[-1].strip())
     ns = root.tag[1:].split("}", 1)[0] if root.tag.startswith("{") else ""
 

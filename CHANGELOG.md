@@ -1,5 +1,34 @@
 # Changelog
 
+## 2027-01-01
+
+### Fixed
+
+- Lettering (stage 11) no longer draws balloons past the edge of their
+  panel. `place_balloons` used to place the stack without comparing it
+  with the panel, so a panel with more dialogue than room had its balloons
+  run over the gutter into the next panel (from a top or middle space) or
+  above the panel (from a bottom space). It now raises
+  `LetteringOverflowError` instead.
+
+### Added
+
+- `lettering_fit_problems(panel)` in `grimoire/letter/balloons.py` returns
+  one line per fault (stack too tall, balloon too wide), naming the panel
+  and the sizes, or an empty list when the balloons fit.
+- `LetteringOverflowError`, a `ValueError` with a `problems` list.
+- `STACK_MARGIN` (36 px), the clear space kept between the stack and the
+  panel's top or bottom edge, which placement already used.
+
+### Changed
+
+- `composite_lettering` checks every panel before drawing anything and
+  raises one `LetteringOverflowError` listing every panel that does not
+  fit.
+- A middle stack that fitted inside the panel with less than 36 px at its
+  top and bottom used to be drawn; it is now refused like the top and
+  bottom cases.
+
 ## 2026-12-30
 
 ### Fixed
